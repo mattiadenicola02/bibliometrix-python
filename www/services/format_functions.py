@@ -3,6 +3,7 @@ from .parsers import *
 import zipfile
 import tempfile
 import os
+from .etl_pipeline import BibliometrixETL
 
 
 def format_ab_column(entry, source, file_type):         # Function for AB Column (format--> "Abstract")
@@ -1519,123 +1520,17 @@ def process_single_file(data, source, file_type, author):
     Returns:
         A list of dictionaries containing the formatted data
     """
-    list_bib_data = []
-    
-    if source == "wos":
-        source = "Web_of_Science"
-        if file_type.endswith("bib"):
-            file_type = ".bib"
-            bib_parser = BibTexParser()
-            with open(data, 'r', encoding='utf-8') as file:
-                bib_data = bib_parser.parse_file(file)
-            json_data = json.dumps(bib_data.entries, indent=4)
-            list_bib_data = json.loads(json_data)
-        elif file_type.endswith("txt"):
-            file_type = ".txt"
-            bib_data = parse_wos_data(data)
-            list_bib_data = bib_data
-        elif file_type.endswith("ciw"):
-            file_type = ".ciw"
-            bib_data = parse_wos_data(data)
-            list_bib_data = bib_data
-
-    elif source == "scopus":
-        source = "Scopus"
-        if file_type.endswith("bib"):
-            file_type = ".bib"
-            bib_parser = BibTexParser()
-            with open(data, 'r', encoding='utf-8') as file:
-                bib_data = bib_parser.parse_file(file)
-            list_bib_data = bib_data.entries
-        elif file_type.endswith("csv"):
-            file_type = ".csv"
-            bib_data = pd.read_csv(data)
-            list_bib_data = bib_data.to_dict(orient='records')
-    
-    elif source == "dimensions":
-        source = "Dimensions"
-        if file_type.endswith("xlsx"):
-            file_type = ".xlsx"
-            bib_data = pd.read_excel(data, skiprows=1)
-            list_bib_data = bib_data.to_dict(orient='records')
-        elif file_type.endswith("csv"):
-            file_type = ".csv"
-            bib_data = pd.read_csv(data, skiprows=1)
-            list_bib_data = bib_data.to_dict(orient='records')
-
-    elif source == "lens":
-        source = "The_Lens"
-        if file_type.endswith("csv"):
-            file_type = ".csv"
-            bib_data = pd.read_csv(data)
-            list_bib_data = bib_data.to_dict(orient='records')
-    
-    elif source == "pubmed":
-        source = "PubMed"
-        if file_type.endswith("txt"):
-            file_type = ".txt"
-            list_bib_data = parse_pubmed_data(data)
-    
-    elif source == "cochrane":
-        source = "Cochrane"
-        if file_type.endswith("txt"):
-            file_type = ".txt"
-            list_bib_data = parse_cochrane_data(data)
-
-    # Extract relevant data and store it in a list of dictionaries
-    entries = []
-    for entry in list_bib_data:
-        entry_data = {
-            'AB': format_ab_column(entry, source, file_type),           # Abstract
-            'AF': format_af_column(entry, source, file_type),           # Authors Full Name
-            'AU': format_au_column(entry, source, file_type),           # Author/s
-            'AU_UN': format_au_un_column(entry, source, file_type),     # Authors University
-            'AU1_UN': format_au1_un_column(entry, source, file_type),   # Authors First University
-            'BP': format_bp_column(entry, source, file_type),           # Beginning Page
-            'EP': format_ep_column(entry, source, file_type),           # Ending Page
-            'CR': format_cr_column(entry, source, file_type),           # Cited References
-            'C1': format_c1_column(entry, source, file_type),           # Authors Affiliation
-            'DB': source,                                               # Database
-            'DE': format_de_column(entry, source, file_type),           # Author Keywords
-            'DI': format_di_column(entry, source, file_type),           # DOI
-            'DT': format_dt_column(entry, source, file_type),           # Document Type
-            'EM': format_em_column(entry, source, file_type),           # Email
-            'FU': format_fu_column(entry, source, file_type),           # Funding Details
-            'FX': format_fx_column(entry, source, file_type),           # Funding Text
-            'IS': format_is_column(entry, source, file_type),           # Issue
-            'JI': format_ji_column(entry, source, file_type),           # Abbreviated Journal Name
-            'ID': format_id_column(entry, source, file_type),           # Index Keywords
-            'LA': format_la_column(entry, source, file_type),           # Language
-            'OA': format_oa_column(entry, source, file_type),           # Open Access
-            'OI': format_oi_column(entry, source, file_type),           # Orcid ID
-            'PMID': format_pmid_column(entry, source, file_type),       # PubMed ID
-            'PU': format_pu_column(entry, source, file_type),           # Publisher
-            'PY': format_py_column(entry, source, file_type),           # Publication Year
-            'RP': format_rp_column(entry, source, file_type),           # Correspondence Address
-            'SC': format_sc_column(entry, source, file_type),           # Fields of Research
-            'SN': format_sn_column(entry, source, file_type),           # ISSN
-            'SO': format_so_column(entry, source, file_type),           # Journal
-            'SR': format_sr_column(entry, source, file_type),           # Author, Publication Year, Journal
-            'TC': format_tc_column(entry, source, file_type),           # Times Cited
-            'TI': format_ti_column(entry, source, file_type),           # Title
-            'UT': format_ut_column(entry, source, file_type),           # Publication ID
-            'VL': format_vl_column(entry, source, file_type),           # Volume
-        }
-
-        # Add other columns from 'columns'
-        for column in columns:
-            if column not in entry_data:  # Avoid overwriting existing keys
-                entry_data[column] = entry.get(column, None)
+    etl = BibliometrixETL()
+    # Normalize file extension
+    ext = file_type.lower().strip()
+    if '.' not in ext:
+        # Extract extension if file_type is a full filename
+        ext = os.path.splitext(ext)[1]
+    if not ext.startswith('.'):
+        ext = '.' + ext
         
-        # Remove the column based on the value of the 'author' field
-        if author == "surname":
-            entry_data.pop('AF', None)  # Remove 'AF' if it exists
-        elif author == "fullname":
-            entry_data.pop('AU', None)  # Remove 'AU' if it exists
-
-        entries.append(entry_data)
-
-    return entries
+    df = etl.run(data, source, ext, author_format=author)
+    return df.to_dict(orient='records')
 
 
 def biblio_json(data, source, type, author):

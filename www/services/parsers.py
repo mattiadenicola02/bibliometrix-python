@@ -1,8 +1,50 @@
+"""
+Plain-text parsers for legacy bibliographic export formats.
+
+Each function here converts an on-disk export from one of three sources
+— Web of Science (``.txt``/``.ciw``), PubMed MEDLINE (``.txt``), or
+Cochrane Library (``.txt``) — into a Python ``list[dict]`` whose keys
+are the two-letter (or short) field codes used by the originating
+system. The dict is then fed to the ETL pipeline (see
+:mod:`etl_pipeline`) for normalisation into the canonical WoS schema.
+
+Each format follows roughly the same grammar:
+
+- A record is a block of lines.
+- Records are separated by a delimiter (blank line, ``ER`` marker, or
+  ``Record #`` header).
+- A field line starts with a key prefix (e.g. ``AU - Smith J``);
+  continuation lines belong to the previous key.
+"""
+
+from typing import List, Dict, Any
+
 from .utils import *
 
 
 #### WEB OF SCIENCE PARSER ####
-def parse_wos_data(datapath):  # PARSER FOR WEB OF SCIENCE TXT and CIW
+def parse_wos_data(datapath: str) -> List[Dict[str, Any]]:
+    """
+    Parse a Web of Science ``.txt`` / ``.ciw`` export into a list of records.
+
+    The WoS plain-text format uses two-letter field codes (``AU``, ``TI``,
+    ``SO``, …) on lines that begin in column 0; continuation lines are
+    indented with two spaces and append to the previous key.
+
+    A handful of fields (``DE``, ``C3``, ``EM``, ``FU``, ``FX``, ``WC``)
+    are special-cased: their continuation lines are space-joined into a
+    single string instead of accumulated as a list, because downstream
+    code expects a flat string for those columns.
+
+    Args:
+        datapath: Absolute path to the WoS export file. The file is read
+            assuming UTF-8 encoding.
+
+    Returns:
+        A list where each item is a dict ``{field_code: [value, ...]}``
+        for one bibliographic record. The two header lines of the WoS
+        file are intentionally skipped.
+    """
     elem_data = []
     data = {}
     current_key = None
@@ -40,7 +82,26 @@ def parse_wos_data(datapath):  # PARSER FOR WEB OF SCIENCE TXT and CIW
 
 
 #### PUBMED PARSER ####
-def parse_pubmed_data(datapath):  # PARSER FOR PUBMED TXT
+def parse_pubmed_data(datapath: str) -> List[Dict[str, str]]:
+    """
+    Parse a PubMed MEDLINE ``.txt`` export into a list of records.
+
+    The MEDLINE format uses ``KEY - value`` lines where ``KEY`` is a
+    two-to-four letter code (e.g. ``PMID``, ``AU``, ``TI``, ``AB``).
+    Lines without that prefix are treated as continuations of the
+    previous key.
+
+    When the same key appears multiple times in a record (typical for
+    ``AU`` with many authors) the values are joined with ``;`` into a
+    single string; the ETL pipeline later splits them back into a list.
+
+    Args:
+        datapath: Absolute path to the MEDLINE export file. The file is
+            read assuming UTF-8 encoding.
+
+    Returns:
+        A list of dicts ``{key: value_string}``, one per record.
+    """
     data = []
     current_record = {}
     
@@ -77,7 +138,29 @@ def parse_pubmed_data(datapath):  # PARSER FOR PUBMED TXT
 
 
 #### COCHRANE PARSER ####
-def parse_cochrane_data(datapath):
+def parse_cochrane_data(datapath: str) -> List[Dict[str, str]]:
+    """
+    Parse a Cochrane Library plain-text export into a list of records.
+
+    Cochrane records are delimited by a ``Record #N`` header and use
+    ``KEY: value`` lines (note the colon, in contrast to WoS/MEDLINE).
+    Lines without that pattern are treated as continuations of the
+    previous key.
+
+    Two post-processing steps are applied per record:
+
+    - The synthetic ``Record`` field (just a counter) is dropped.
+    - If the abstract starts with ``"Abstract - Background"``, the
+      first 22 characters are stripped so the abstract starts at the
+      actual prose.
+
+    Args:
+        datapath: Absolute path to the Cochrane export file. The file
+            is read assuming UTF-8 encoding.
+
+    Returns:
+        A list of dicts ``{key: value_string}``, one per record.
+    """
     data = []
     current_record = {}
     

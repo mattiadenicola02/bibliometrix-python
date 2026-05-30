@@ -20,7 +20,12 @@ def histNetwork(df, min_citations=0, sep=";", network=True):
             - LCS: A list containing the Local Citation Score of each paper.
     """
     M = df.get()
-    db = M['DB'][0]
+    # Use positional access: after upstream filtering/sorting the index is not
+    # guaranteed to start at 0, so label-based M['DB'][0] can raise KeyError.
+    db = M['DB'].iloc[0]
+    # Normalize the database tag so the dispatch below is case-insensitive and
+    # tolerant of the standardized "WEB_OF_SCIENCE"/"SCOPUS" spelling.
+    db_key = str(db).strip().lower().replace(" ", "_")
 
     # Ensure required fields are present
     if 'DI' not in M:
@@ -34,9 +39,9 @@ def histNetwork(df, min_citations=0, sep=";", network=True):
     # Fill missing values in TC
     M['TC'] = M['TC'].fillna(0)
 
-    if db == "Web_of_Science":
+    if db_key in ("web_of_science", "isi", "wos"):
         results = wos(M, min_citations=min_citations, sep=sep, network=network)
-    elif db == "Scopus":
+    elif db_key == "scopus":
         results = scopus(M, min_citations=min_citations, sep=sep, network=network)
     else:
         print("\nDatabase not compatible with direct citation analysis\n")
@@ -175,6 +180,9 @@ def scopus(M, min_citations=0, sep=";", network=True):
     # Prepare the M dataframe for the join
     M_merge = M[['AU', 'PY', 'BP', 'EP', 'SR']].copy()
     M_merge['AU'] = M_merge['SR'].str.extract(r'^(.*?),').apply(lambda x: x.str.replace('.', '').str.strip())
+    # CR['PY'] is extracted as float above; the standardized M stores PY as a
+    # string, so coerce here to keep the merge keys on a matching dtype.
+    M_merge['PY'] = pd.to_numeric(M_merge['PY'], errors='coerce')
     M_merge['BP'] = pd.to_numeric(M_merge['BP'], errors='coerce')
     M_merge['EP'] = pd.to_numeric(M_merge['EP'], errors='coerce')
     M_merge['PP'] = M_merge.apply(lambda row: f"{row['BP']}-{row['EP']}" if pd.notna(row['BP']) else np.nan, axis=1)
@@ -189,7 +197,10 @@ def scopus(M, min_citations=0, sep=";", network=True):
     # Calculate the Local Citation Score (LCS)
     LCS = CR.groupby('SR_cited').size().reset_index(name='LCS')
     
-    # Merge LCS scores with M
+    # Merge LCS scores with M. Reset the index first: upstream processing can
+    # leave 'SR' as a named index level, which makes merging on the 'SR' column
+    # ambiguous ("'SR' is both an index level and a column label").
+    M = M.reset_index(drop=True)
     M = M.merge(LCS, left_on='SR', right_on='SR_cited', how='left').fillna({'LCS': 0})
     print(f"\nCalculated Local Citation Scores (LCS) for {len(M)} papers...\n")
     

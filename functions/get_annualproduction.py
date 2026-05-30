@@ -13,17 +13,23 @@ def get_annual_production(df):
     """
     data = df.get()
 
-    # Calculate the number of publications per year
-    publications_per_year = data["PY"].value_counts().sort_index().reset_index()
+    # The standardized schema stores PY as a string ("2024") and uses "" for
+    # missing values. Coerce to a numeric year and drop empties/non-numeric
+    # before building the contiguous year range below (range() needs ints).
+    years = pd.to_numeric(data["PY"], errors="coerce").dropna().astype(int)
+    publications_per_year = years.value_counts().sort_index().reset_index()
     publications_per_year.columns = ["Year", "Freq"]
 
-    # Find the range of years
-    min_year = publications_per_year["Year"].min()
-    max_year = publications_per_year["Year"].max()
-
-    # Ensure all years in the range are present
-    all_years = pd.DataFrame({"Year": range(min_year, max_year + 1)})
-    publications_per_year = all_years.merge(publications_per_year, on="Year", how="left").fillna(0)
+    if publications_per_year.empty:
+        # No parseable publication years: keep an empty frame so the plot
+        # renders blank instead of raising on range()/min()/max().
+        publications_per_year = pd.DataFrame({"Year": [], "Freq": []})
+    else:
+        # Ensure all years in the range are present
+        min_year = int(publications_per_year["Year"].min())
+        max_year = int(publications_per_year["Year"].max())
+        all_years = pd.DataFrame({"Year": range(min_year, max_year + 1)})
+        publications_per_year = all_years.merge(publications_per_year, on="Year", how="left").fillna(0)
 
     # Create the plot
     fig = px.line(

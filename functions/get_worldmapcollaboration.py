@@ -1,7 +1,10 @@
 from www.services import *
 
 import pandas as pd
-import geopandas as gpd
+try:
+    import geopandas as gpd
+except ImportError:
+    gpd = None
 import networkx as nx
 import plotly.express as px
 import plotly.graph_objects as go

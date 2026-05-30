@@ -5,6 +5,18 @@ from .cocmatrix import *
 def biblionetwork(M, analysis="coupling", network="authors", n=None, sep=";", short=False, shortlabel=True, remove_terms=None, synonyms=None):
     
     def crossprod(A, B):
+        # Guard against an empty field: cocMatrix returns None when the
+        # requested field (e.g. CR cited references) is absent/empty in the
+        # dataset. Raise a clear, user-facing message instead of letting the
+        # cryptic "'NoneType' object has no attribute 'T'" bubble up. The
+        # dashboard's try/except shows this text to the user.
+        if A is None or B is None:
+            raise ValueError(
+                "This analysis requires data that is not present in the loaded dataset "
+                f"(the '{network}' field is empty). For example, PubMed and Dimensions "
+                "exports usually do not include the cited-references list needed for "
+                "co-citation/coupling networks."
+            )
         return A.T @ B  # Moltiplicazione matriciale per ottenere il prodotto incrociato
 
     NetMatrix = None
@@ -16,7 +28,9 @@ def biblionetwork(M, analysis="coupling", network="authors", n=None, sep=";", sh
             CRA = crossprod(WCR, WA)
             NetMatrix = crossprod(CRA, CRA)
         elif network == "references":
-            WCR = cocMatrix(M, Field="CR", type="sparse", n=n, sep=sep, short=short).T
+            WCR = cocMatrix(M, Field="CR", type="sparse", n=n, sep=sep, short=short)
+            # Transpose only if present; crossprod() raises a clear message if None.
+            WCR = WCR.T if WCR is not None else None
             NetMatrix = crossprod(WCR, WCR)
         elif network == "sources":
             WSO = cocMatrix(M, Field="SO", type="sparse", n=n, sep=sep, short=short)

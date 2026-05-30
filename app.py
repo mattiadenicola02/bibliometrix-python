@@ -49,6 +49,7 @@
 # Import necessary libraries for better performance - avoid importing everything
 import tempfile
 import os
+from pathlib import Path
 import requests
 import functools
 from datetime import datetime
@@ -763,47 +764,9 @@ with ui.tags.div(id="mainContent", class_="main-content"):
                         table_ui, _, _ = get_table(database, df)
                         return table_ui
 
-                    # -------- ADVICE BUTTON --------
-                    @render.ui
-                    @reactive.event(input.advice_modal_completeness)
-                    def show_advice_notification():
-                        return ui.notification_show(
-                            ui.div(
-                                ui.h4("Your metadata have no critical issues", style="font-size: 30px; text-align: center;"),
-                                ui.input_action_button("close_advice_modal_notification", "OK",
-                                                    style="display: block; margin: 20px auto;")
-                            ),
-                            duration=None,  # La notifica rimane finché non viene chiusa
-                            close_button=False,  # Disabilita la X per la chiusura
-                            id="advice_modal_notification",
-                        )
-
-                    # Aggiungi l'evento di chiusura al bottone OK
-                    @reactive.effect
-                    @reactive.event(input.close_advice_modal_notification)
-                    def close_advice_notification():
-                        ui.notification_remove(id="advice_modal_notification")
-
-                    # -------- REPORT BUTTON --------
-                    @render.ui
-                    @reactive.event(input.report_modal_completeness)
-                    def show_missing_data_report():
-                        _, missingData, _ = get_table(database, df, modal=False)
-                        dataframe = pd.read_html(io.StringIO(missingData))
-                        report_excel.set(add_to_report(report_choices, report_excel, [dataframe[0]], [], "missingdata"))
-                        selection.set(selection.get() + (f"{list(report_choices.get().keys())[-1]}",))
-                        return ui.notification_show("✅ Missing data added to report", duration=5, close_button=False)
-
-                    # -------- SAVE BUTTON --------
-                    completeness_table_download_folder = str(Path.home() / "Downloads")
-                    todaydate = datetime.today().strftime("%Y-%m-%d")
-                    completeness_table_image_path = os.path.join(completeness_table_download_folder, f"missingDataTable-{todaydate}.png")
-                    @render.ui
-                    @reactive.event(input.save_modal_completeness)
-                    def save_dataframe_image():
-                        _, _, fig = get_table(database, df, dpi=dpi.get(), modal=False)
-                        fig.write_image(completeness_table_image_path)
-                        return ui.notification_show(f"✅ Missing data image saved into {completeness_table_image_path}", duration=5, close_button=False)
+                    # -------- ADVICE, REPORT, SAVE BUTTONS --------
+                    # Handled globally at the end of the file to support API loads
+                    pass
 
                 # Loader indicator
                 @render.ui
@@ -854,7 +817,116 @@ with ui.tags.div(id="mainContent", class_="main-content"):
                 ),
 
         with ui.nav_panel("None", value="API"):
-            ui.h3("🚧 Warning: API is under construction 🚧")
+            ui.h3("🌐 REST API Data Retrieval", style="color: #5567BB; font-weight: bold; margin-bottom: 20px;")
+            ui.p("Query and retrieve publication metadata directly from live REST APIs (PubMed and OpenAlex), standardizing them instantly into the unified schema.")
+            
+            with ui.layout_sidebar(fillable=False, fill=False):
+                with ui.sidebar(id="sidebar_api_retrieval", position="right"):
+                    ui.h4("API Settings", style="color: #5567BB;")
+                    ui.input_select(
+                        "api_source",
+                        "Source Database:",
+                        {
+                            "pubmed": "🧬 PubMed",
+                            "openalex": "📚 OpenAlex"
+                        }
+                    )
+                    ui.input_text(
+                        "api_query",
+                        "Search Query:",
+                        placeholder="e.g. bibliometrics AND python",
+                        value=""
+                    )
+                    ui.input_numeric(
+                        "api_max_results",
+                        "Max Results:",
+                        value=100,
+                        min=10,
+                        max=500,
+                        step=10
+                    )
+                    ui.input_select(
+                        "api_author_format",
+                        "Author Name Format:",
+                        {
+                            "surname": "Surname and Initials",
+                            "fullname": "Full name"
+                        }
+                    )
+                    ui.input_action_button(
+                        "api_start_button",
+                        "Run Query",
+                        icon=ICONS["play"],
+                        class_="btn-primary",
+                        style="background-color: #5567BB; border-color: #5567BB; color: white;"
+                    )
+                
+                # Main panel content
+                @render.express()
+                @reactive.event(input.api_start_button)
+                def run_api_query():
+                    query = input.api_query().strip()
+                    source = input.api_source()
+                    max_results = input.api_max_results()
+                    author_format = input.api_author_format()
+                    
+                    if not query:
+                        ui.markdown("<div class='alert alert-warning'>⚠️ Please enter a search query before running the API retrieval.</div>")
+                        return
+                    
+                    ui.markdown(f"<h4>Searching {source.upper()} for: <i>'{query}'</i>...</h4>")
+                    
+                    try:
+                        from www.services.etl_pipeline import BibliometrixETL
+                        etl = BibliometrixETL()
+                        
+                        # Run retrieval
+                        df_api = etl.run_api(query, source, max_results=max_results, author_format=author_format)
+                        
+                        # Save to reactive value
+                        # Assign to _ to suppress the True return value of
+                        # reactive.Value.set() which would otherwise be rendered
+                        # as text "True" in @render.express() output.
+                        _ = df.set(df_api)
+                        reset_all_analyses()
+                        
+                        ui.update_action_button("export_button", disabled=False)
+                        
+                        ui.markdown(
+                            f"""
+                            <div class='alert alert-success' style='margin-top: 15px;'>
+                                <h4>🎉 Success! Query completed successfully.</h4>
+                                <ul>
+                                    <li><b>Database:</b> {source.upper()}</li>
+                                    <li><b>Records Retrieved:</b> {df_api.shape[0]}</li>
+                                    <li><b>Columns Standardized:</b> {df_api.shape[1]}</li>
+                                </ul>
+                                <p>The dataset has been successfully loaded into the application. You can now proceed to the <b>Filters</b> or <b>Overview</b> sections to analyze the data.</p>
+                            </div>
+                            """
+                        )
+                        
+                        # Show itables or standard table
+                        ui.HTML(init_itables())
+                        
+                        @render.ui
+                        def show_api_table():
+                            table_ui, _, _ = get_table(source.upper(), df)
+                            return table_ui
+                        
+                        show_api_table()
+                        
+                    except Exception as e:
+                        import traceback
+                        traceback.print_exc()
+                        ui.markdown(
+                            f"""
+                            <div class='alert alert-danger' style='margin-top: 15px;'>
+                                <h4>❌ Error executing API query:</h4>
+                                <p>{str(e)}</p>
+                            </div>
+                            """
+                        )
         
         with ui.nav_panel("None", value="collections"):
             ui.h3("🚧 Warning: Merge Collection is under construction 🚧")
@@ -8185,7 +8257,7 @@ with ui.tags.div(id="mainContent", class_="main-content"):
 
 # --- Sidebar Management ---
 @render.express()
-@reactive.event(input.start_button)
+@reactive.event(input.start_button, input.api_start_button)
 def toggle_sidebar():
     with ui.tags.div(id="sidebar_2", class_="custom-sidebar"):
         with ui.accordion(id="sidebar_accordion_data", multiple=False, open=False):
@@ -8300,6 +8372,9 @@ def toggle_sidebar():
             <p style="font-size: 9px">Version: 1.0.0 - Shiny for Python Based Application</p>
             """
             )
+    # Executed every time sidebar_2 is rendered; ensures the sidebar becomes
+    # visible even if the JS click listener was not updated in the browser cache.
+    ui.tags.script("if(window.setSidebarState) setSidebarState(true);")
 
 
 # --- Javascript for Sidebar ---
@@ -8344,9 +8419,11 @@ ui.tags.script("""
     });
     observer.observe(document.body, { childList: true, subtree: true });
 
-    // Show both sidebars when 'start_button' is clicked
+    // Show both sidebars when 'start_button' (file upload) or
+    // 'api_start_button' (live API query) is clicked.
+    // closest() handles clicks landing on the inner icon/label inside the button.
     document.addEventListener("click", function(e) {
-        if (e.target && e.target.id === "start_button") {
+        if (e.target && e.target.closest && e.target.closest("#start_button, #api_start_button")) {
             setSidebarState(true);
         }
     });
@@ -8638,3 +8715,45 @@ def _():
 @reactive.event(input.go_settings_2)
 def _():
     ui.update_navs("hidden_tabs", selected="settings")
+
+
+# --- Section 17: Completeness Modal Handlers ---
+@reactive.effect
+@reactive.event(input.advice_modal_completeness)
+def show_advice_notification():
+    ui.notification_show(
+        ui.div(
+            ui.h4("Your metadata have no critical issues", style="font-size: 30px; text-align: center;"),
+            ui.input_action_button("close_advice_modal_notification", "OK",
+                                style="display: block; margin: 20px auto;")
+        ),
+        duration=None,  # La notifica rimane finché non viene chiusa
+        close_button=False,  # Disabilita la X per la chiusura
+        id="advice_modal_notification",
+    )
+
+@reactive.effect
+@reactive.event(input.close_advice_modal_notification)
+def close_advice_notification():
+    ui.notification_remove(id="advice_modal_notification")
+
+@reactive.effect
+@reactive.event(input.report_modal_completeness)
+def show_missing_data_report():
+    database = df.get()["DB"].iloc[0] if df.get() is not None and not df.get().empty and "DB" in df.get().columns else "DATABASE"
+    _, missingData, _ = get_table(database, df, modal=False)
+    dataframe = pd.read_html(io.StringIO(missingData))
+    report_excel.set(add_to_report(report_choices, report_excel, [dataframe[0]], [], "missingdata"))
+    selection.set(list(selection.get()) + [f"{list(report_choices.get().keys())[-1]}"])
+    ui.notification_show("✅ Missing data added to report", duration=5, close_button=False)
+
+@reactive.effect
+@reactive.event(input.save_modal_completeness)
+def save_dataframe_image():
+    database = df.get()["DB"].iloc[0] if df.get() is not None and not df.get().empty and "DB" in df.get().columns else "DATABASE"
+    completeness_table_download_folder = str(Path.home() / "Downloads")
+    todaydate = datetime.today().strftime("%Y-%m-%d")
+    completeness_table_image_path = os.path.join(completeness_table_download_folder, f"missingDataTable-{todaydate}.png")
+    _, _, fig = get_table(database, df, dpi=dpi.get(), modal=False)
+    fig.write_image(completeness_table_image_path)
+    ui.notification_show(f"✅ Missing data image saved into {completeness_table_image_path}", duration=5, close_button=False)

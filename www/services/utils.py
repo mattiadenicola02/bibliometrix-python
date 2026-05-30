@@ -1,3 +1,21 @@
+"""
+Shared utilities and constants for the Bibliometrix dashboard.
+
+This module is a *grab-bag* used by virtually every other module in
+:mod:`www.services`. It is intentionally heavy on imports because
+re-importing them in each dependant module would slow application
+startup. Its actual public surface is small:
+
+- :data:`columns` — the canonical column order for the WoS-style
+  DataFrame consumed by the dashboard.
+- :data:`ICONS` — a registry of pre-built FontAwesome icon objects,
+  centralised here so the rest of the UI can refer to icons by short
+  semantic keys (``"home"``, ``"filters"``, …) instead of repeating the
+  literal FA names.
+- :func:`empty_plot` — a Plotly placeholder used while waiting for the
+  user to click *Run*.
+"""
+
 import os
 import io
 import re
@@ -17,7 +35,10 @@ import pandas as pd
 import igraph as ig
 import faicons as fa
 import networkx as nx
-import geopandas as gpd
+try:
+    import geopandas as gpd
+except ImportError:
+    gpd = None
 import plotly.express as px
 import matplotlib.pyplot as plt
 import plotly.graph_objects as go
@@ -150,15 +171,22 @@ ICONS = {
 }
 
 
-def empty_plot(message="Click RUN to generate analysis"):
+def empty_plot(message: str = "Click RUN to generate analysis") -> "go.Figure":
     """
-    Create an empty plotly figure with a message for placeholder display.
-    
+    Create an empty Plotly figure that displays a centred message.
+
+    The figure is used as a placeholder inside every analysis tab while
+    the dashboard waits for the user to load data and press *Run*. The
+    axes are hidden, the background is transparent, and the message is
+    centred so the placeholder blends with the surrounding card layout.
+
     Args:
-        message (str): Message to display in the empty plot
-    
+        message: Text rendered at the centre of the empty plot.
+            Defaults to a Run hint.
+
     Returns:
-        plotly.graph_objects.Figure: Empty figure with message
+        A :class:`plotly.graph_objects.Figure` with no traces, hidden
+        axes, and a single centred annotation.
     """
     fig = go.Figure()
     

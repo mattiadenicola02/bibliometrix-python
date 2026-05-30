@@ -2,3 +2,8 @@ __pycache__/
 bibliovenv/
 Bibenv/
 .idea/
+.venv/
+.DS_Store
+**/.DS_Store
+.claude/
+*.pyc
