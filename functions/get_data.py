@@ -30,7 +30,7 @@ def get_data(input, database, df, reset_callback=None):
             if len(file) > 1:
                 # Process multiple files
                 json = process_multiple_files(file, source, author)
-                df.set(pd.read_json(StringIO(json)))
+                df.set(normalize_dashboard_types(pd.read_json(StringIO(json))))
                 # Reset all analysis results when new dataset is loaded
                 if reset_callback:
                     reset_callback()
@@ -43,7 +43,7 @@ def get_data(input, database, df, reset_callback=None):
                 # Process single file (original logic)
                 type = file[0]["name"]
                 json = biblio_json(file[0]["datapath"], source, type, author)
-                df.set(pd.read_json(StringIO(json)))
+                df.set(normalize_dashboard_types(pd.read_json(StringIO(json))))
                 # Reset all analysis results when new dataset is loaded
                 if reset_callback:
                     reset_callback()
@@ -67,7 +67,7 @@ def get_data(input, database, df, reset_callback=None):
             )
 
     elif input.select() == "1B":
-        df.set(pd.read_excel(file[0]["datapath"]))
+        df.set(normalize_dashboard_types(pd.read_excel(file[0]["datapath"])))
         # Reset all analysis results when new dataset is loaded
         if reset_callback:
             reset_callback()

@@ -71,14 +71,20 @@ def get_filtered_table(input, database, df_filters, df_filtered):
     data = df_filters.get()
     
     # Apply filters based on user input
-    filtered_data = data[
-        (data["PY"] >= input.year_slider()[0]) &  # Filter by publication year range
-        (data["PY"] <= input.year_slider()[1]) & 
+    year_range = input.year_slider()
+    avg_cit_range = input.average_citations_slider()
+    mask = (
+        (data["PY"] >= year_range[0]) &  # Filter by publication year range
+        (data["PY"] <= year_range[1]) &
         (data["LA"].isin(input.languages())) &  # Filter by selected languages
         (data["DT"].isin(input.document_types())) &  # Filter by selected document types
-        (data["Average_Citations_Per_Year"] >= input.average_citations_slider()[0]) &  # Filter by average citations per year range
-        (data["Average_Citations_Per_Year"] <= input.average_citations_slider()[1])
-    ]
+        (data["Average_Citations_Per_Year"] >= avg_cit_range[0]) &  # Filter by average citations per year range
+        (data["Average_Citations_Per_Year"] <= avg_cit_range[1])
+    )
+    # PY is a nullable Int64 column: records with a missing year yield <NA> in
+    # the comparison mask. Coerce those to False so boolean indexing never
+    # raises "Cannot mask with non-boolean array containing NA / NaN values".
+    filtered_data = data[mask.fillna(False)]
 
     # Apply Bradford Law Zone filter based on user selection
     selected_zone = input.bradford()

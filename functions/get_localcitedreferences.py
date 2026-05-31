@@ -14,7 +14,14 @@ def get_local_cited_refs(df, num_of_cited_refs, field_separator):
         A Plotly figure object and a DataFrame of the most local cited sources.
     """
     data = df.get()
-    
+
+    # Guard: a source with no cited references (e.g. a Scopus CSV, PubMed or
+    # Dimensions export) leaves CR empty. Return a placeholder instead of
+    # letting the exception wedge the Shiny session.
+    empty_msg = "No cited references available for this dataset (the selected source provides no cited references)."
+    if data.empty or "CR" not in data.columns:
+        return empty_plot(empty_msg), pd.DataFrame(columns=["Cited References", "Citations"])
+
     if isinstance(data["CR"].iloc[0], list):  # Check if the first element is a list
         # Flatten the 'CR' column containing lists
         source_counts = (
@@ -30,6 +37,13 @@ def get_local_cited_refs(df, num_of_cited_refs, field_separator):
 
     # Filter out unwanted references
     source_counts = source_counts[source_counts["Cited References"] != "ANONYMOUS, NO TITLE CAPTURED"]
+
+    # Drop null/empty references; bail out gracefully if nothing usable remains
+    # (otherwise the empty max() below becomes NaN and int(NaN) raises).
+    source_counts = source_counts.dropna(subset=["Cited References"])
+    source_counts = source_counts[source_counts["Cited References"].astype(str).str.strip() != ""]
+    if source_counts.empty:
+        return empty_plot(empty_msg), pd.DataFrame(columns=["Cited References", "Citations"])
 
     # Limit the number of sources to display
     if num_of_cited_refs > len(source_counts):

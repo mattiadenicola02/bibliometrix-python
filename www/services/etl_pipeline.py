@@ -272,7 +272,10 @@ class BibliometrixETL:
                 raw_entries = parse_wos_data(data_path)
                 df_raw = pd.DataFrame(raw_entries)
             else:
-                raise ValueError(f"Unsupported file type '{file_type}' for Web of Science source.")
+                raise ValueError(
+                    f"Unsupported file type '{file_type}' for Web of Science. "
+                    f"Accepted formats: .txt / .ciw (plain-text export) or .bib (BibTeX)."
+                )
 
         # Scopus
         elif source_db_key == "scopus":
@@ -287,7 +290,10 @@ class BibliometrixETL:
             elif file_type == ".csv":
                 df_raw = _read_csv_safe(data_path)
             else:
-                raise ValueError(f"Unsupported file type '{file_type}' for Scopus source.")
+                raise ValueError(
+                    f"Unsupported file type '{file_type}' for Scopus. "
+                    f"Accepted formats: .csv or .bib (BibTeX)."
+                )
 
         # Dimensions
         elif source_db_key == "dimensions":
@@ -296,14 +302,20 @@ class BibliometrixETL:
             elif file_type == ".csv":
                 df_raw = _read_csv_safe(data_path, skiprows=1)
             else:
-                raise ValueError(f"Unsupported file type '{file_type}' for Dimensions source.")
+                raise ValueError(
+                    f"Unsupported file type '{file_type}' for Dimensions. "
+                    f"Accepted formats: .xlsx or .csv."
+                )
 
         # Lens.org
         elif source_db_key in ("lens", "the_lens"):
             if file_type == ".csv":
                 df_raw = _read_csv_safe(data_path)
             else:
-                raise ValueError(f"Unsupported file type '{file_type}' for Lens source.")
+                raise ValueError(
+                    f"Unsupported file type '{file_type}' for Lens.org. "
+                    f"Accepted format: .csv."
+                )
 
         # PubMed
         elif source_db_key == "pubmed":
@@ -311,7 +323,12 @@ class BibliometrixETL:
                 raw_entries = parse_pubmed_data(data_path)
                 df_raw = pd.DataFrame(raw_entries)
             else:
-                raise ValueError(f"Unsupported file type '{file_type}' for PubMed source.")
+                raise ValueError(
+                    f"Unsupported file type '{file_type}' for PubMed. "
+                    f"PubMed exports must be MEDLINE/PubMed-format .txt files "
+                    f"(there is no PubMed .csv export) — make sure the selected "
+                    f"database matches the file you uploaded."
+                )
 
         # Cochrane
         elif source_db_key == "cochrane":
@@ -319,7 +336,10 @@ class BibliometrixETL:
                 raw_entries = parse_cochrane_data(data_path)
                 df_raw = pd.DataFrame(raw_entries)
             else:
-                raise ValueError(f"Unsupported file type '{file_type}' for Cochrane source.")
+                raise ValueError(
+                    f"Unsupported file type '{file_type}' for Cochrane Library. "
+                    f"Accepted format: .txt (Cochrane plain-text export)."
+                )
 
         else:
             raise ValueError(f"Unknown database source '{source_db}'")

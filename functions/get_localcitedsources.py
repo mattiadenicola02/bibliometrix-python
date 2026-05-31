@@ -17,7 +17,15 @@ def get_local_cited_sources(df, num_of_cited_sources):
     df = metaTagExtraction(df, "CR_SO")
 
     data = df.get()
-    
+
+    # Guard: a source with no cited references (e.g. a Scopus CSV, PubMed or
+    # Dimensions export) produces an empty / all-null CR_SO column. Return a
+    # friendly placeholder instead of letting the exception propagate out of
+    # the Shiny render and wedge the whole session.
+    empty_msg = "No local cited sources for this dataset (the selected source provides no cited references)."
+    if data.empty or "CR_SO" not in data.columns or data["CR_SO"].notna().sum() == 0:
+        return empty_plot(empty_msg), pd.DataFrame(columns=["Sources", "N. of Local Citations"])
+
     if isinstance(data["CR_SO"].iloc[0], list):  # Check if the first element is a list
         # Flatten the 'CR_SO' column containing lists
         source_counts = (
@@ -30,6 +38,13 @@ def get_local_cited_sources(df, num_of_cited_sources):
         # If not a list, continue with the string method
         source_counts = data["CR_SO"].str.split(";").explode().value_counts().reset_index()
         source_counts.columns = ["Sources", "N. of Local Citations"]
+
+    # Drop null/empty source names; bail out gracefully if nothing usable
+    # remains (otherwise the empty max() below becomes NaN and int(NaN) raises).
+    source_counts = source_counts.dropna(subset=["Sources"])
+    source_counts = source_counts[source_counts["Sources"].astype(str).str.strip() != ""]
+    if source_counts.empty:
+        return empty_plot(empty_msg), pd.DataFrame(columns=["Sources", "N. of Local Citations"])
 
     # Limit the number of sources to display
     if num_of_cited_sources > len(source_counts):

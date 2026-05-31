@@ -15,6 +15,20 @@ def get_sources_production(df, num_of_sources_production, occurences):
     """
     data = df.get()
 
+    # Drop records without a usable publication year. PY is a nullable Int64
+    # column at the dashboard boundary, and the str/int round-trip below would
+    # otherwise turn <NA> into the literal "<NA>" and crash on astype(int).
+    # We filter into a *local* wrapper instead of mutating the shared reactive
+    # value (df.set would drop those rows from every other analysis tab too).
+    if "PY" in data.columns and data["PY"].isna().any():
+        data = data[data["PY"].notna()]
+
+        class _LocalDF:
+            """Lightweight df.get() shim so cocMatrix sees the filtered rows."""
+            def __init__(self, d): self._d = d
+            def get(self): return self._d
+        df = _LocalDF(data)
+
     # Calculate the number of publications per year for each source
     WSO = cocMatrix(df, Field="SO")
     if WSO.shape[1] == 1:

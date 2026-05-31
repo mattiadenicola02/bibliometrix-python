@@ -225,5 +225,48 @@ def empty_plot(message: str = "Click RUN to generate analysis") -> "go.Figure":
         height=400,
         autosize=True
     )
-    
+
     return fig
+
+
+def normalize_dashboard_types(df: "pd.DataFrame") -> "pd.DataFrame":
+    """
+    Coerce contract-numeric columns to numeric dtypes at the dashboard boundary.
+
+    The source-agnostic ETL emits ``PY`` (publication year) as a 4-digit
+    *string* and the dashboard rebuilds its working DataFrame via
+    :func:`pandas.read_json` / :func:`pandas.read_excel`. When some records
+    have a missing year (common for Scopus, PubMed, Dimensions, …) the empty
+    string poisons pandas' automatic numeric inference, so the whole ``PY``
+    column stays ``object``/``str``. Every analysis function that does year
+    arithmetic (``Min_Year``/``Max_Year``, CAGR, *Average citations per year*,
+    the *Filters* tab, *Most cited documents*, …) then fails with
+    ``unsupported operand type(s) for -: 'str' and 'str'``.
+
+    This helper is applied once, the moment any DataFrame enters the
+    dashboard's reactive store, so every downstream tab sees the same numeric
+    contract regardless of the original database:
+
+    - ``PY`` → nullable ``Int64`` (years stay integers; missing years become
+      ``<NA>`` instead of a year-breaking ``0``, and arithmetic / ``min`` /
+      ``max`` / ``groupby`` all skip them).
+    - ``TC`` → numeric (citation counts), with missing values imputed to ``0``.
+
+    Absent columns are ignored, so non-WoS schemas and the sample/Excel inputs
+    are handled safely.
+
+    Args:
+        df: The DataFrame just loaded into the dashboard (from JSON, Excel or
+            the live API path).
+
+    Returns:
+        The same DataFrame with ``PY``/``TC`` normalised. The input is mutated
+        in place and also returned for convenient chaining.
+    """
+    if df is None or not isinstance(df, pd.DataFrame) or df.empty:
+        return df
+    if "PY" in df.columns:
+        df["PY"] = pd.to_numeric(df["PY"], errors="coerce").astype("Int64")
+    if "TC" in df.columns:
+        df["TC"] = pd.to_numeric(df["TC"], errors="coerce").fillna(0)
+    return df

@@ -887,7 +887,7 @@ with ui.tags.div(id="mainContent", class_="main-content"):
                         # Assign to _ to suppress the True return value of
                         # reactive.Value.set() which would otherwise be rendered
                         # as text "True" in @render.express() output.
-                        _ = df.set(df_api)
+                        _ = df.set(normalize_dashboard_types(df_api))
                         reset_all_analyses()
                         
                         ui.update_action_button("export_button", disabled=False)

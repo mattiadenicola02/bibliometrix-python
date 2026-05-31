@@ -39,7 +39,15 @@ def get_local_cited_authors(df, num_of_cited_authors, fast_search=False):
     author_counts = df_authors.groupby('AU')['LCS'].sum().reset_index()
     author_counts.columns = ["Authors", "N. of Local Citations"]
     author_counts = author_counts.sort_values(by="N. of Local Citations", ascending=False)
-    
+
+    # Bail out gracefully when there are no local citations (e.g. sources
+    # without cited references): an empty table makes max() NaN and int(NaN)
+    # below would raise and wedge the Shiny session.
+    empty_msg = "No local cited authors for this dataset (the selected source provides no cited references)."
+    author_counts = author_counts.dropna(subset=["Authors"])
+    if author_counts.empty or author_counts["N. of Local Citations"].fillna(0).sum() == 0:
+        return empty_plot(empty_msg), pd.DataFrame(columns=["Authors", "N. of Local Citations"])
+
     # Limit the number of authors to display
     if num_of_cited_authors > len(author_counts):
         num_of_cited_authors = len(author_counts)
