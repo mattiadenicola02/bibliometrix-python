@@ -1521,14 +1521,17 @@ def process_single_file(data, source, file_type, author):
         A list of dictionaries containing the formatted data
     """
     etl = BibliometrixETL()
-    # Normalize file extension
-    ext = file_type.lower().strip()
-    if '.' not in ext:
-        # Extract extension if file_type is a full filename
-        ext = os.path.splitext(ext)[1]
-    if not ext.startswith('.'):
-        ext = '.' + ext
-        
+    # Normalize file extension.
+    # ``file_type`` may arrive as a full filename ("Scopus.csv"), a bare
+    # extension ("csv") or a dotted extension (".csv"). Always take the last
+    # extension via splitext so a filename like "Scopus.csv" yields ".csv"
+    # rather than ".scopus.csv".
+    ft = file_type.lower().strip()
+    ext = os.path.splitext(ft)[1]
+    if not ext:
+        # No extension found: file_type was already a bare extension ("csv").
+        ext = ft if ft.startswith('.') else '.' + ft
+
     df = etl.run(data, source, ext, author_format=author)
     return df.to_dict(orient='records')
 
