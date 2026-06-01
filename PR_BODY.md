@@ -62,5 +62,3 @@ End-to-end harness (`python test_etl_pipeline.py`) over four real source files:
 ## Dashboard demonstration
 
 The Shiny dashboard (`shiny run app.py`) starts cleanly and serves HTTP 200, and the standardized DataFrame produced by the ETL allows non-WoS data (e.g. Scopus CSV) to be loaded and analyzed through the UI.
-
-<!-- TODO: allega qui gli screenshot della dashboard con i dati Scopus caricati e i 3 grafici (Annual Production, Co-citation, Coupling) -->
