@@ -48,6 +48,12 @@ def get_cited_documents(df, num_of_cited_docs, cited_docs_measure):
         tab = tab.sort_values(by="TCperYear", ascending=False)[["Document", "TCperYear", "NormalizedTC"]]
         laby = "Global Citations per Year"
 
+    # Guard the marker-size scaling and tick math: when the chosen measure is 0
+    # for every document (e.g. PubMed records all have TC=0), .max() is 0 and
+    # the division yields NaN sizes that Plotly rejects.
+    measure_col = tab.columns[1]
+    size_div = tab[measure_col].max() if len(tab) and tab[measure_col].max() else 1
+
     # Create the plot (horizontal scatter with lines, similar to author plot)
     fig = go.Figure()
 
@@ -74,7 +80,7 @@ def get_cited_documents(df, num_of_cited_docs, cited_docs_measure):
             y=y_vals,
             mode="markers+text",
             marker=dict(
-                size=18 + 6 * (tab[tab.columns[1]] / tab[tab.columns[1]].max()),
+                size=18 + 6 * (tab[measure_col] / size_div),
                 color=tab[tab.columns[1]],
                 colorscale=[[0, "#B3D1F2"], [1, "#5567BB"]],
                 line=dict(width=1, color="#E0E0E0"),

@@ -50,6 +50,12 @@ def get_trend_topics(df, ngram, field_tt, time_window, file_upload_terms_tt, fil
     # Get trend topics
     trend_topics = field_by_year(df, field, time_window, word_minimum_frequency, number_of_words_year, remove_terms, synonyms)
 
+    # No terms for the chosen field/timespan (e.g. ID empty on PubMed/Dimensions/
+    # Lens): return a clean placeholder instead of plotting an empty scatter.
+    if trend_topics is None or trend_topics.empty:
+        return empty_plot("No trend topics for the selected field (this source has no data for that field)."), \
+            pd.DataFrame(columns=['year_q1', 'year_med', 'year_q3', 'freq', 'item'])
+
     # Plot
     fig = px.scatter(trend_topics, x='year_med', y='item', size='freq', hover_data=['year_q1', 'year_q3'], height=800)
     fig.update_layout(
@@ -96,8 +102,13 @@ def get_trend_topics(df, ngram, field_tt, time_window, file_upload_terms_tt, fil
     return fig, trend_topics
 
 def field_by_year(df, field, timespan, min_freq, n_items, remove_terms=None, synonyms=None):
-    # Create co-occurrence matrix
+    # Create co-occurrence matrix. cocMatrix returns None when the chosen field
+    # is empty for this source (e.g. Keywords Plus / ID is absent in PubMed,
+    # Dimensions and Lens exports). Return an empty, well-typed frame so the
+    # caller can render a clean "no data" plot instead of crashing on None.sum.
     A = cocMatrix(df, Field=field, binary=False, remove_terms=remove_terms, synonyms=synonyms)
+    if A is None:
+        return pd.DataFrame(columns=['year_q1', 'year_med', 'year_q3', 'freq', 'item'])
     n = A.sum(axis=0).to_numpy()  # Convert to 1D array
     df = df.get()
 

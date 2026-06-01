@@ -37,18 +37,26 @@ def get_word_frequency(df, ngram, field_wf, file_upload_terms_wf, file_upload_sy
     # Set ngrams based on word_type
     ngrams = int(ngram) if field_wf in ['TI', 'AB'] else 1
 
-    data = term_extraction(df, field=field_wf, stemming=False, verbose=False, 
-                                ngrams=ngrams, remove_terms=remove_terms, synonyms=synonyms)
-    data = data.get()
-    if field_wf == 'TI':
-        print(data[f"{field_wf}_TM"])
-
-    # Calculate word frequency
+    # term_extraction tokenises free text and is only needed for Titles (TI)
+    # and Abstracts (AB); its output column ``{field}_TM`` is consumed only in
+    # those two branches. For pre-tokenised keyword fields (ID / DE) it is both
+    # unnecessary and harmful: on sources where the field is empty (e.g.
+    # Keywords Plus / ID is absent in PubMed, Dimensions and Lens),
+    # CountVectorizer raises "empty vocabulary". So run it only for TI/AB.
     if field_wf in ['AB', 'TI']:
+        data = term_extraction(df, field=field_wf, stemming=False, verbose=False,
+                                    ngrams=ngrams, remove_terms=remove_terms, synonyms=synonyms)
+        data = data.get()
         word_freq = keyword_growth(data, tag=f"{field_wf}_TM", top=top_words[1], cdf=(occurrences == 'cumulate'), remove_terms=remove_terms, synonyms=synonyms)
     else:
+        data = df.get()
         word_freq = keyword_growth(data, tag=field_wf, top=top_words[1], cdf=(occurrences == 'cumulate'), remove_terms=remove_terms, synonyms=synonyms)
 
+    # No terms for the chosen field on this source (e.g. ID empty on PubMed/
+    # Dimensions/Lens): return a clean placeholder instead of an empty melt/plot.
+    if word_freq is None or word_freq.empty or len(word_freq.columns) <= 1:
+        return empty_plot("No word-frequency data for the selected field (this source has no data for that field)."), \
+            pd.DataFrame(columns=["Year"])
 
     # Select terms between top_words[1] and top_words[2]
     word_freq = word_freq[['Year'] + word_freq.columns[top_words[0]:top_words[1] + 1].tolist()]
@@ -145,9 +153,19 @@ def keyword_growth(df, tag, sep=";", top=10, cdf=True, remove_terms=None, synony
         for main_term, syns in synonyms.items():
             data['Term'] = data['Term'].replace(syns, main_term.upper())
     
+    # Drop rows whose year could not be parsed (PY is a nullable Int64 column,
+    # so missing years arrive as <NA>). Without this the min()/max() below are
+    # NAType and range() raises "'NAType' object cannot be interpreted as int".
+    data = data.dropna(subset=['Year'])
+    data = data[data['Term'].astype(str).str.strip() != ""]
+    # Empty field for this source (e.g. ID absent in PubMed/Dimensions/Lens):
+    # hand back just the Year column so the caller shows a clean placeholder.
+    if data.empty:
+        return pd.DataFrame(columns=['Year'])
+
     # Aggregazione
     freq = data.groupby(['Term', 'Year']).size().reset_index(name='Freq')
-    year_range = range(data['Year'].min(), data['Year'].max() + 1)
+    year_range = range(int(data['Year'].min()), int(data['Year'].max()) + 1)
     
     # Selezione dei termini più frequenti
     top_terms = freq.groupby('Term')['Freq'].sum().nlargest(top).index

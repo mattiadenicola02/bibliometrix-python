@@ -43,6 +43,15 @@ def get_references_spectroscopy(df, start_year, end_year=2005, field_separator_s
     start_year = start_year if start_year is not None else 1700
     end_year = end_year if end_year is not None else current_year
     ref_df = ref_df[(ref_df['CitedYear'] >= start_year) & (ref_df['CitedYear'] <= end_year)]
+    # Keep only real cited years: a missing year was coded as 0 above, and
+    # sources without cited references (PubMed/Dimensions/Lens) leave ref_df
+    # empty. In either case year_seq.min()/max() below would be NaN and
+    # range(NaN, NaN) raises. Return a placeholder instead.
+    ref_df = ref_df[ref_df['CitedYear'] > 0]
+    empty_msg = "No cited references with a parseable year for this dataset (RPYS requires cited references)."
+    if ref_df.empty:
+        empty_cols = ['CitedYear', 'Citations', 'DiffMedian5', 'DiffMedian', 'TopReferences']
+        return empty_plot(empty_msg), pd.DataFrame(columns=empty_cols), pd.DataFrame(columns=['Year', 'Reference', 'Local Citations', 'GoogleLink'])
 
     # Calcolo delle citazioni per anno
     cr_table = ref_df.groupby(['CitedYear', 'Reference']).size().reset_index(name='Freq')

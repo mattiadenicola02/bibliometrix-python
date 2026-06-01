@@ -12,13 +12,31 @@ def get_affiliation_production_over_time(df, top_k_affiliations):
     Returns:
         A Plotly figure object representing the affiliation's production over time.
     """
+    # Ensure the affiliation-university tag (AU_UN) exists. It is a derived
+    # field (extracted from C1), NOT part of the standardized ETL schema, so it
+    # must be computed on demand for every source. Without this the function
+    # raised KeyError: 'AU_UN' on all databases.
     data = df.get()
+    if "AU_UN" not in data.columns:
+        df = metaTagExtraction(df, "AU_UN")
+        data = df.get()
 
-    AFF = data["AU_UN"].dropna().apply(lambda x: [aff for aff in x if aff.strip() != ""])
+    # Affiliations require C1 data: sources without affiliations (e.g. some
+    # Lens exports) yield an all-empty AU_UN. Return a placeholder rather than
+    # building an empty plot that would crash on .max() of an empty frame.
+    empty_msg = "No affiliation data available for this dataset."
+    if "AU_UN" not in data.columns or data["AU_UN"].notna().sum() == 0:
+        return empty_plot(empty_msg), pd.DataFrame(columns=["Affiliation", "Year", "Articles"])
+
+    AFF = data["AU_UN"].dropna().apply(
+        lambda x: [aff for aff in (x if isinstance(x, list) else str(x).split(";")) if aff.strip() != ""]
+    )
     nAFF = [len(aff) for aff in AFF]
 
     affiliations = [aff for sublist in AFF for aff in sublist]
-    years = data["PY"].repeat(nAFF).values[:len(affiliations)]
+    # Repeat the publication year of each *retained* row (AFF.index), not of the
+    # full frame, so years stay aligned with affiliations when AU_UN has NaNs.
+    years = data.loc[AFF.index, "PY"].repeat(nAFF).values[:len(affiliations)]
     AFFY = pd.DataFrame({
         "Affiliation": affiliations,
         "Year": years

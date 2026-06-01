@@ -25,8 +25,13 @@ def get_local_cited_authors(df, num_of_cited_authors, fast_search=False):
     # Fill missing values
     M['TC'] = M['TC'].fillna(0)
 
-    # Create a histogram network
+    # Create a histogram network. histNetwork returns None when the source has
+    # no cited-references (CR) metadata (PubMed/Dimensions/Lens) or an
+    # unsupported DB: bail out with a placeholder instead of subscripting None.
+    empty_msg = "No local cited authors for this dataset (the selected source provides no cited references)."
     H = histNetwork(df, min_citations=loccit, sep=";", network=False)
+    if H is None:
+        return empty_plot(empty_msg), pd.DataFrame(columns=["Authors", "N. of Local Citations"])
     LCS = H['histData']
     M = H['M']
     

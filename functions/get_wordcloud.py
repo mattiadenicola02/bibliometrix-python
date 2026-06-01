@@ -60,7 +60,13 @@ def get_wordcloud(df, ngram, num_of_words_wc, field_wc, file_upload_terms_wc, fi
     colors = [c for c in mcolors.CSS4_COLORS.values() if is_legible_on_white(c)]
     
     sorted_words = sorted(word_frequencies.items(), key=lambda x: x[1], reverse=True)
-    center_word = sorted_words[0][0]  
+    # The chosen field can be empty for a given source (e.g. Keywords Plus / ID
+    # is absent in PubMed, Dimensions and Lens exports). With no words there is
+    # nothing to draw: return an empty result so the caller shows a clean table
+    # instead of crashing on sorted_words[0].
+    if not sorted_words:
+        return None, table
+    center_word = sorted_words[0][0]
 
     compact_radius = radius * 0.6
 
