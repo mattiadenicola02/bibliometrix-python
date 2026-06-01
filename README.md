@@ -37,11 +37,11 @@ The web application enables scholars to easily access bibliometric analysis feat
 
 - **Import and convert** data from multiple bibliographic databases:
   - Web of Science (plaintext, BibTeX, EndNote) - ✅ Fully supported
-  - Scopus (CSV, BibTeX) - 🚧 In progress
-  - PubMed (plaintext export) - 🚧 In progress
-  - Dimensions (Excel, CSV) - 🚧 In progress
-  - Lens.org (CSV) - 🚧 In progress
-  - Cochrane CDSR (plaintext) - 🚧 In progress
+  - Scopus (CSV, BibTeX) - ✅ Supported
+  - PubMed (plaintext export) - ✅ Supported
+  - Dimensions (Excel, CSV) - ✅ Supported
+  - Lens.org (CSV) - ✅ Supported
+  - Cochrane CDSR (plaintext) - ✅ Supported
 
 - **Filter data** by various criteria including publication years, languages, document types, citation counts, and Bradford's Law zones
 
@@ -193,11 +193,11 @@ bibliometrix-python/
 bibliometrix-python supports importing bibliographic data from major scientific databases:
 
 - **Web of Science**: plaintext (.txt), BibTeX (.bib), EndNote (.ciw) - ✅ Fully supported
-- **Scopus**: CSV (.csv), BibTeX (.bib) - 🚧 In progress
-- **PubMed**: plaintext export - 🚧 In progress
-- **Dimensions**: Excel (.xlsx), CSV (.csv) - 🚧 In progress
-- **Lens.org**: CSV (.csv) - 🚧 In progress
-- **Cochrane**: plaintext (.txt) - 🚧 In progress
+- **Scopus**: CSV (.csv), BibTeX (.bib) - ✅ Supported
+- **PubMed**: plaintext export - ✅ Supported
+- **Dimensions**: Excel (.xlsx), CSV (.csv) - ✅ Supported
+- **Lens.org**: CSV (.csv) - ✅ Supported
+- **Cochrane**: plaintext (.txt) - ✅ Supported
 
 ### Comprehensive Bibliometric Analysis
 
