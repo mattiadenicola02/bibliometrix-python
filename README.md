@@ -138,6 +138,16 @@ Install dependencies:
 pip install -r requirements.txt
 ```
 
+> **NLTK data.** The text-mining tabs (Most Frequent Words, Word Cloud, Tree Map,
+> Word Frequency, Trend Topics, Thematic Map/Evolution) need the NLTK `stopwords`
+> and `wordnet` corpora. The app downloads them automatically on first launch, so
+> no manual step is normally required. On an **offline** machine, fetch them once
+> while connected:
+>
+> ```bash
+> python -m nltk.downloader stopwords wordnet omw-1.4 punkt
+> ```
+
 ### Run the application
 
 ```bash

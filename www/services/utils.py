@@ -89,7 +89,63 @@ from scipy.cluster.hierarchy import dendrogram, linkage, fcluster
 from networkx.algorithms.community import greedy_modularity_communities
 
 
-columns = ['AB', 'AF', 'AU', 'AU1_UN', 'AU_UN', 'BP', 'C1', 'CR', 'DB', 'DE', 
+def _ensure_nltk_resources():
+    """
+    Make sure the NLTK corpora used by the text-analysis tabs are present.
+
+    The term-extraction code (Most Frequent Words, Word Cloud, Tree Map, Word
+    Frequency, Trend Topics, Thematic Map/Evolution) relies on ``stopwords``
+    and ``wordnet``. These are data files that ``pip install nltk`` does NOT
+    download, so on a fresh environment those tabs would crash with
+    ``LookupError: Resource 'stopwords' not found``.
+
+    This bootstrap downloads any missing resource once, quietly, at import
+    time. It is a no-op when the corpora are already cached, and it fails
+    softly (a warning, never a crash) if the machine is offline — the affected
+    tabs simply behave as before until the data is available.
+    """
+    import nltk
+
+    resources = {
+        "corpora/stopwords": "stopwords",
+        "corpora/wordnet": "wordnet",
+        "corpora/omw-1.4": "omw-1.4",
+        "tokenizers/punkt": "punkt",
+    }
+    import os
+    import zipfile
+
+    for path, pkg in resources.items():
+        try:
+            nltk.data.find(path)
+            continue
+        except LookupError:
+            pass
+        try:
+            nltk.download(pkg, quiet=True)
+            # Some environments leave the resource as a downloaded ".zip" that
+            # nltk.data.find cannot see. Unzip it in place if needed.
+            try:
+                nltk.data.find(path)
+            except LookupError:
+                category = path.split("/")[0]  # e.g. "corpora" / "tokenizers"
+                for base in nltk.data.path:
+                    zip_path = os.path.join(base, category, pkg + ".zip")
+                    if os.path.exists(zip_path):
+                        with zipfile.ZipFile(zip_path) as zf:
+                            zf.extractall(os.path.join(base, category))
+                        break
+        except Exception as exc:  # offline / network error: don't block startup
+            import warnings
+            warnings.warn(f"Could not download NLTK resource '{pkg}': {exc}")
+
+
+# Download NLTK data the first time the package is imported, so the text-mining
+# tabs work out of the box on any machine without a manual setup step.
+_ensure_nltk_resources()
+
+
+columns = ['AB', 'AF', 'AU', 'AU1_UN', 'AU_UN', 'BP', 'C1', 'CR', 'DB', 'DE',
            'DI', 'DT', 'EM', 'EP', 'FU', 'FX', 'ID', 'IS', 'JI', 'LA', 'OA', 
            'OI', 'PMID', 'PU', 'PY', 'RP', 'SC', 'SN', 'SO', 'SR', 'TC', 'TI', 
            'UT', 'VL']
