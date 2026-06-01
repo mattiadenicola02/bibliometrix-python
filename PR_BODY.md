@@ -42,7 +42,7 @@ This PR makes Bibliometrix-Python **source-agnostic**, replicating the conceptua
 - `functions/get_annualproduction.py` — robust PY handling across sources
 - `functions/get_worldmapcollaboration.py`
 - `www/services/format_functions.py`, `histnetwork.py`, `biblionetwork.py`, `parsers.py`, `utils.py`
-- `requirements.txt` — made `pywin32` Windows-only (`sys_platform == "win32"`) so `pip install` no longer fails on macOS/Linux; pinned `kaleido==0.2.1` (the version compatible with the existing plotly `to_image`/`write_image` calls).
+- `requirements.txt` — made `pywin32` Windows-only (`sys_platform == "win32"`) so `pip install` no longer fails on macOS/Linux (on Python 3.9–3.12; the pinned `scipy`/`numpy` versions have no prebuilt wheels for Python 3.13 yet); pinned `kaleido==0.2.1` (the version compatible with the existing plotly `to_image`/`write_image` calls).
 
 ## Execution evidence
 

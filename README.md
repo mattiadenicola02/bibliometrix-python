@@ -120,7 +120,7 @@ Aria, M. & Cuccurullo, C. (2017) **bibliometrix: An R-tool for comprehensive sci
 
 ### Prerequisites
 
-- Python 3.9 or higher
+- Python 3.9–3.12 (the pinned `scipy`/`numpy` versions do not ship prebuilt wheels for Python 3.13 yet)
 - pip package manager
 
 ### Install from source
